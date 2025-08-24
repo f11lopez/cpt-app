@@ -1,0 +1,42 @@
+services:
+
+  sqlserver:
+    build: .
+    container_name: mssql-cpt-test
+    ports:
+      - "${SQLSERVER_PORT}:1433"
+    environment:
+      SA_PASSWORD: "P@ssword"
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+    healthcheck:
+      test: [ "CMD", "/opt/mssql-tools/bin/sqlcmd", "-S", "localhost", "-U", "SA", "-P", "P@ssword", "-Q", "SELECT 1" ]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - ./init-db.sql:/usr/config/init-db.sql
+      - ./entrypoint.sh:/usr/config/entrypoint.sh
+    command: ["/bin/bash", "/usr/config/entrypoint.sh"]
+
+  care:
+    image: ortussolutions/commandbox:adobe2021
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      - BOX_INSTALL=true
+      - cfconfig_adminPassword=commandbox
+      - CFPM_INSTALL=debugger,sqlserver
+      - TZ="US/Central"
+      - BOX_SERVER_APP_CFENGINE=adobe@2021.0.18+330341
+      - APP_DIR=/app
+      - DISPLAY=localhost:0.0
+      - BOX_SERVER_PROFILE=development
+    ports:
+      - ${CARE_PORT}:8080
+    volumes:
+      - ./cfm:/app
+      - type: bind
+        source: ./.cfconfig.json
+        target: /app/.cfconfig.json
